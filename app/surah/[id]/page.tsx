@@ -45,12 +45,47 @@ function SurahDetailContent() {
   const [showLatin, setShowLatin] = useState(true);
   const [showSummary, setShowSummary] = useState(false);
   const [openTafsir, setOpenTafsir] = useState<Record<number, boolean>>({});
+  const [openCopyMenu, setOpenCopyMenu] = useState<number | null>(null);
   const [copiedAyah, setCopiedAyah] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const toggleTafsir = (ayahNum: number) => {
     setOpenTafsir((prev) => ({ ...prev, [ayahNum]: !prev[ayahNum] }));
+  };
+
+  const handleCopy = async (
+    ayah: AyahItem,
+    mode: "all" | "arabic" | "latin" | "translation"
+  ) => {
+    const translationText =
+      lang === "id"
+        ? ayah.idTranslation
+        : lang === "en"
+          ? ayah.enTranslation
+          : `ID: ${ayah.idTranslation}\nEN: ${ayah.enTranslation}`;
+
+    let textToCopy = "";
+    if (mode === "arabic") {
+      textToCopy = ayah.arabic;
+    } else if (mode === "latin") {
+      textToCopy = ayah.latin;
+    } else if (mode === "translation") {
+      textToCopy = translationText;
+    } else {
+      textToCopy = `${ayah.arabic}\n\n${ayah.latin}\n\n${translationText}`;
+    }
+
+    try {
+      await navigator.clipboard.writeText(textToCopy);
+      setCopiedAyah(ayah.numberInSurah);
+      setOpenCopyMenu(null);
+      setTimeout(() => {
+        setCopiedAyah((prev) => (prev === ayah.numberInSurah ? null : prev));
+      }, 2000);
+    } catch {
+      // Ignore clipboard errors if permission is denied
+    }
   };
 
   const handleCopyArabic = async (ayahNumber: number, text: string) => {
@@ -284,20 +319,55 @@ function SurahDetailContent() {
                     <span className="inline-flex h-8 min-w-8 items-center justify-center rounded-lg bg-[#283342] px-2.5 text-xs font-bold text-[#f4f1ea]">
                       {surahInfo?.number}:{ayah.numberInSurah}
                     </span>
-                    <button
-                      onClick={() =>
-                        handleCopyArabic(ayah.numberInSurah, ayah.arabic)
-                      }
-                      className={`rounded-lg border px-3 py-1 text-xs font-medium transition ${
-                        copiedAyah === ayah.numberInSurah
-                          ? "border-[#d6cca8] bg-[#d6cca8] text-[#141a23]"
-                          : "border-[#3a4759] bg-[#171e28] text-[#d6cca8] hover:bg-[#2c3849]"
-                      }`}
-                    >
-                      {copiedAyah === ayah.numberInSurah
-                        ? "✓ Tersalin"
-                        : "Salin Arab"}
-                    </button>
+                    <div className="relative">
+                      <button
+                        onClick={() =>
+                          setOpenCopyMenu(
+                            openCopyMenu === ayah.numberInSurah
+                              ? null
+                              : ayah.numberInSurah
+                          )
+                        }
+                        className={`rounded-lg border px-3 py-1 text-xs font-medium transition ${
+                          copiedAyah === ayah.numberInSurah
+                            ? "border-[#d6cca8] bg-[#d6cca8] text-[#141a23]"
+                            : "border-[#3a4759] bg-[#171e28] text-[#d6cca8] hover:bg-[#2c3849]"
+                        }`}
+                      >
+                        {copiedAyah === ayah.numberInSurah
+                          ? "✓ Tersalin"
+                          : "Salin ▼"}
+                      </button>
+
+                      {openCopyMenu === ayah.numberInSurah && (
+                        <div className="absolute right-0 z-20 mt-1.5 w-44 overflow-hidden rounded-xl border border-[#3a4759] bg-[#171e28] py-1 shadow-xl">
+                          <button
+                            onClick={() => handleCopy(ayah, "all")}
+                            className="block w-full px-3.5 py-2 text-left text-xs text-[#f4f1ea] transition hover:bg-[#283342]"
+                          >
+                            Salin Semua (1 Ayat)
+                          </button>
+                          <button
+                            onClick={() => handleCopy(ayah, "arabic")}
+                            className="block w-full px-3.5 py-2 text-left text-xs text-[#d6cca8] transition hover:bg-[#283342]"
+                          >
+                            Salin Arab
+                          </button>
+                          <button
+                            onClick={() => handleCopy(ayah, "latin")}
+                            className="block w-full px-3.5 py-2 text-left text-xs text-[#d6cca8] transition hover:bg-[#283342]"
+                          >
+                            Salin Latin
+                          </button>
+                          <button
+                            onClick={() => handleCopy(ayah, "translation")}
+                            className="block w-full px-3.5 py-2 text-left text-xs text-[#d6cca8] transition hover:bg-[#283342]"
+                          >
+                            Salin Terjemahan
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   {/* Arabic */}
