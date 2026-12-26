@@ -64,7 +64,7 @@ export default function IntroLanding({ onEnter }: IntroLandingProps) {
               : "translate-y-4 scale-95 opacity-0"
           }`}
         >
-          To My Beloved Mom &amp; Dad
+          Tontawi&apos;s Family
         </h1>
 
         {/* Step 3: Subtitle */}
