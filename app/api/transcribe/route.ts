@@ -37,19 +37,56 @@ export async function POST(req: NextRequest) {
 
     let segments: Array<{ start: number; text: string }> = [];
 
-    try {
-      const transcript = await YoutubeTranscript.fetchTranscript(
-        videoId,
-        lang !== "auto" ? { lang } : undefined
-      );
-      if (transcript && transcript.length > 0) {
-        segments = transcript.map((item) => ({
-          start: item.offset / 1000,
-          text: item.text.replace(/\n/g, " ").trim(),
-        }));
+    // 1. Use Supadata API if SUPADATA_API_KEY is configured (works reliably on Vercel)
+    const supadataKey = process.env.SUPADATA_API_KEY;
+    if (supadataKey) {
+      try {
+        const langParam = lang !== "auto" ? `&lang=${encodeURIComponent(lang)}` : "";
+        const supaRes = await fetch(
+          `https://api.supadata.ai/v1/youtube/transcript?url=${encodeURIComponent(url)}${langParam}`,
+          {
+            headers: {
+              "x-api-key": supadataKey,
+            },
+          }
+        );
+        if (supaRes.ok) {
+          const supaData = await supaRes.json();
+          if (Array.isArray(supaData?.content)) {
+            segments = supaData.content
+              .map((item: { text?: string; offset?: number; start?: number }) => ({
+                start:
+                  typeof item.offset === "number"
+                    ? item.offset / 1000
+                    : typeof item.start === "number"
+                      ? item.start
+                      : 0,
+                text: (item.text || "").replace(/\n/g, " ").trim(),
+              }))
+              .filter((s: { text: string }) => s.text.length > 0);
+          }
+        }
+      } catch {
+        // Fallback to direct methods below
       }
-    } catch {
-      // Fallback for cloud/Vercel IPs where youtube.com/watch is blocked
+    }
+
+    // 2. Fallback: YoutubeTranscript (works on localhost / residential IPs)
+    if (segments.length === 0) {
+      try {
+        const transcript = await YoutubeTranscript.fetchTranscript(
+          videoId,
+          lang !== "auto" ? { lang } : undefined
+        );
+        if (transcript && transcript.length > 0) {
+          segments = transcript.map((item) => ({
+            start: item.offset / 1000,
+            text: item.text.replace(/\n/g, " ").trim(),
+          }));
+        }
+      } catch {
+        // Fallback for cloud/Vercel IPs where youtube.com/watch is blocked
+      }
     }
 
     if (segments.length === 0) {
