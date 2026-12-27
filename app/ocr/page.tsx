@@ -53,14 +53,32 @@ export default function OcrPage() {
     }
     if (current) paragraphs.push(current);
 
+    const ocrWordFixes: Array<[RegExp, string]> = [
+      [/\bmempicarakan\b/gi, "membicarakan"],
+      [/\bpyendidi\s*kun\b|\bpendidi\s*kun\b|\bpendidikon\b/gi, "Pendidikan"],
+      [/\bmaterai\b|\bmoterai\b/gi, "Materi"],
+      [/\bkewarganegaran\b/gi, "kewarganegaraan"],
+      [/\bpemerintan\b|\bpemerintoh\b/gi, "pemerintah"],
+      [/\bmasyarakot\b|\bmasyarakal\b/gi, "masyarakat"],
+      [/\bindonesla\b|\bindones1a\b/gi, "Indonesia"],
+      [/\btentong\b|\btentang\b/gi, "tentang"],
+      [/\bdengon\b|\bdengan\b/gi, "dengan"],
+      [/\buntok\b|\buntak\b/gi, "untuk"],
+      [/\byang\b|\byong\b/gi, "yang"],
+    ];
+
     return paragraphs
-      .map((p) =>
-        p
+      .map((p) => {
+        let cleaned = p
           .replace(/\s+([.,!?;:])/g, "$1")
           .replace(/\s{2,}/g, " ")
           .replace(/\|/g, "I")
-          .trim()
-      )
+          .trim();
+        for (const [pattern, replacement] of ocrWordFixes) {
+          cleaned = cleaned.replace(pattern, replacement);
+        }
+        return cleaned;
+      })
       .join("\n\n");
   };
 
