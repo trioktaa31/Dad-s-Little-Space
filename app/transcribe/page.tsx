@@ -25,6 +25,7 @@ export default function TranscribePage() {
   const [fullText, setFullText] = useState("");
   const [detectedLang, setDetectedLang] = useState("");
   const [copied, setCopied] = useState(false);
+  const [openCopyMenu, setOpenCopyMenu] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(true);
@@ -156,13 +157,16 @@ export default function TranscribePage() {
     await fetchTranscript(url, lang);
   };
 
-  const handleCopy = async () => {
+  const handleCopy = async (withTimestamp: boolean) => {
     if (segments.length === 0) return;
-    const timestampedText = segments
-      .map((seg) => `[${formatTime(seg.start)}] ${seg.text}`)
-      .join("\n");
-    await navigator.clipboard.writeText(timestampedText);
+    const textToCopy = withTimestamp
+      ? segments
+          .map((seg) => `[${formatTime(seg.start)}] ${seg.text}`)
+          .join("\n")
+      : segments.map((seg) => seg.text).join(" ");
+    await navigator.clipboard.writeText(textToCopy);
     setCopied(true);
+    setOpenCopyMenu(false);
     setTimeout(() => setCopied(false), 2000);
   };
 
@@ -300,12 +304,30 @@ export default function TranscribePage() {
                 >
                   Saran Perbaikan: {showSuggestions ? "ON" : "OFF"}
                 </button>
-                <button
-                  onClick={handleCopy}
-                  className="rounded-lg border border-[#3a4759] bg-[#1f2835] px-4 py-2 text-xs font-semibold text-[#f4f1ea] transition hover:bg-[#283342]"
-                >
-                  {copied ? "✓ Tersalin (dengan Waktu)" : "Salin Teks + Waktu"}
-                </button>
+                <div className="relative">
+                  <button
+                    onClick={() => setOpenCopyMenu(!openCopyMenu)}
+                    className="rounded-lg border border-[#3a4759] bg-[#1f2835] px-4 py-2 text-xs font-semibold text-[#f4f1ea] transition hover:bg-[#283342]"
+                  >
+                    {copied ? "✓ Tersalin" : "Salin Teks ▼"}
+                  </button>
+                  {openCopyMenu && (
+                    <div className="absolute right-0 z-20 mt-1.5 w-44 overflow-hidden rounded-xl border border-[#3a4759] bg-[#171e28] py-1 shadow-xl">
+                      <button
+                        onClick={() => handleCopy(false)}
+                        className="block w-full px-3.5 py-2 text-left text-xs font-semibold text-[#f4f1ea] transition hover:bg-[#283342]"
+                      >
+                        Salin Teks Saja
+                      </button>
+                      <button
+                        onClick={() => handleCopy(true)}
+                        className="block w-full px-3.5 py-2 text-left text-xs text-[#d6cca8] transition hover:bg-[#283342]"
+                      >
+                        Salin Teks + Waktu
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
