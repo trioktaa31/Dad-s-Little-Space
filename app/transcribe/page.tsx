@@ -29,6 +29,38 @@ export default function TranscribePage() {
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(true);
+  const [viewMode, setViewMode] = useState<"raw" | "clean">("raw");
+
+  const getCleanTranscriptParagraphs = (segs: Segment[]): string[] => {
+    if (segs.length === 0) return [];
+    const fillerRegex =
+      /\b(eh+|em+|emm+|oh+|oke|ok|ya+|kan|nah|gitu|sih|dong|deh|nih|tuh|um+|uh+|apa namanya|you know)\b/gi;
+
+    const cleanedSegments = segs
+      .map((s) =>
+        s.text
+          .replace(fillerRegex, "")
+          .replace(/\s{2,}/g, " ")
+          .replace(/^\s*[,.\-]+\s*/, "")
+          .trim()
+      )
+      .filter((t) => t.length > 0);
+
+    // Group every 5 segments into a readable paragraph
+    const paragraphs: string[] = [];
+    for (let i = 0; i < cleanedSegments.length; i += 5) {
+      const chunk = cleanedSegments.slice(i, i + 5).join(" ").trim();
+      if (chunk) {
+        const capitalized = chunk.charAt(0).toUpperCase() + chunk.slice(1);
+        paragraphs.push(
+          /[.!?]$/.test(capitalized) ? capitalized : `${capitalized}.`
+        );
+      }
+    }
+    return paragraphs;
+  };
+
+  const cleanParagraphs = getCleanTranscriptParagraphs(segments);
 
   const getSegmentSuggestion = (
     seg: Segment,
@@ -163,7 +195,9 @@ export default function TranscribePage() {
       ? segments
           .map((seg) => `[${formatTime(seg.start)}] ${seg.text}`)
           .join("\n")
-      : segments.map((seg) => seg.text).join(" ");
+      : viewMode === "clean"
+        ? cleanParagraphs.join("\n\n")
+        : segments.map((seg) => seg.text).join(" ");
     await navigator.clipboard.writeText(textToCopy);
     setCopied(true);
     setOpenCopyMenu(false);
@@ -294,16 +328,40 @@ export default function TranscribePage() {
                 • {segments.length} segmen
               </span>
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  onClick={() => setShowSuggestions(!showSuggestions)}
-                  className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
-                    showSuggestions
-                      ? "border-[#d6cca8] bg-[#d6cca8] text-[#141a23]"
-                      : "border-[#3a4759] bg-[#1f2835] text-[#d6cca8] hover:bg-[#283342]"
-                  }`}
-                >
-                  Saran Perbaikan: {showSuggestions ? "ON" : "OFF"}
-                </button>
+                <div className="flex items-center rounded-lg border border-[#2e3a4b] bg-[#171e28] p-1 text-xs font-medium">
+                  <button
+                    onClick={() => setViewMode("raw")}
+                    className={`rounded-md px-2.5 py-1 transition ${
+                      viewMode === "raw"
+                        ? "bg-[#d6cca8] text-[#141a23] font-semibold"
+                        : "text-[#b5ad99] hover:text-[#f4f1ea]"
+                    }`}
+                  >
+                    Transkrip Asli
+                  </button>
+                  <button
+                    onClick={() => setViewMode("clean")}
+                    className={`rounded-md px-2.5 py-1 transition ${
+                      viewMode === "clean"
+                        ? "bg-[#d6cca8] text-[#141a23] font-semibold"
+                        : "text-[#b5ad99] hover:text-[#f4f1ea]"
+                    }`}
+                  >
+                    Transkrip Bersih
+                  </button>
+                </div>
+                {viewMode === "raw" && (
+                  <button
+                    onClick={() => setShowSuggestions(!showSuggestions)}
+                    className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                      showSuggestions
+                        ? "border-[#d6cca8] bg-[#d6cca8] text-[#141a23]"
+                        : "border-[#3a4759] bg-[#1f2835] text-[#d6cca8] hover:bg-[#283342]"
+                    }`}
+                  >
+                    Saran Perbaikan: {showSuggestions ? "ON" : "OFF"}
+                  </button>
+                )}
                 <div className="relative">
                   <button
                     onClick={() => setOpenCopyMenu(!openCopyMenu)}
@@ -332,29 +390,37 @@ export default function TranscribePage() {
             </div>
 
             <div className="max-h-[500px] space-y-3 overflow-y-auto rounded-2xl border border-[#2e3a4b] bg-[#1f2835]/85 p-6 shadow-sm">
-              {segments.map((seg, i) => {
-                const suggestion = showSuggestions
-                  ? getSegmentSuggestion(seg, segments[i + 1])
-                  : null;
-                return (
-                  <div key={i} className="flex gap-4 text-sm leading-relaxed">
-                    <span className="shrink-0 font-mono text-xs text-[#b5ad99]">
-                      {formatTime(seg.start)}
-                    </span>
-                    <div className="space-y-1">
-                      <p className="text-[#f4f1ea]">{seg.text}</p>
-                      {suggestion && (
-                        <p className="rounded-lg border border-[#2e3a4b] bg-[#171e28]/90 px-3 py-1.5 text-xs text-[#d6cca8]">
-                          <span className="font-semibold text-[#e5c17b]">
-                            💡 Maksud:
-                          </span>{" "}
-                          {suggestion}
-                        </p>
-                      )}
+              {viewMode === "clean" ? (
+                <div className="space-y-4 text-justify text-sm leading-relaxed text-[#f4f1ea]">
+                  {cleanParagraphs.map((para, idx) => (
+                    <p key={idx}>{para}</p>
+                  ))}
+                </div>
+              ) : (
+                segments.map((seg, i) => {
+                  const suggestion = showSuggestions
+                    ? getSegmentSuggestion(seg, segments[i + 1])
+                    : null;
+                  return (
+                    <div key={i} className="flex gap-4 text-sm leading-relaxed">
+                      <span className="shrink-0 font-mono text-xs text-[#b5ad99]">
+                        {formatTime(seg.start)}
+                      </span>
+                      <div className="space-y-1">
+                        <p className="text-[#f4f1ea]">{seg.text}</p>
+                        {suggestion && (
+                          <p className="rounded-lg border border-[#2e3a4b] bg-[#171e28]/90 px-3 py-1.5 text-xs text-[#d6cca8]">
+                            <span className="font-semibold text-[#e5c17b]">
+                              💡 Maksud:
+                            </span>{" "}
+                            {suggestion}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
           </div>
         )}
