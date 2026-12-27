@@ -6,20 +6,29 @@ import Tesseract from "tesseract.js";
 
 export default function OcrPage() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [fileName, setFileName] = useState<string | null>(null);
   const [lang, setLang] = useState("ind+eng");
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [statusText, setStatusText] = useState("Membaca teks dari gambar...");
   const [resultText, setResultText] = useState("");
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     setError("");
     setResultText("");
     setProgress(0);
+    setFileName(file.name);
+
+    if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+      setImagePreview(null);
+      await runPdfOcr(file, lang);
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = () => {
@@ -30,10 +39,62 @@ export default function OcrPage() {
     reader.readAsDataURL(file);
   };
 
+  const runPdfOcr = async (file: File, targetLang: string) => {
+    setLoading(true);
+    setError("");
+    setProgress(0);
+    setStatusText("Memproses file PDF...");
+
+    try {
+      const pdfjsLib = await import("pdfjs-dist");
+      pdfjsLib.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`;
+
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      const totalPages = pdf.numPages;
+      const pageTexts: string[] = [];
+
+      for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+        setStatusText(`Membaca halaman ${pageNum} dari ${totalPages}...`);
+        const page = await pdf.getPage(pageNum);
+        const textContent = await page.getTextContent();
+        const embeddedText = textContent.items
+          .map((item) => ("str" in item ? item.str : ""))
+          .join(" ")
+          .trim();
+
+        if (embeddedText.length > 20) {
+          pageTexts.push(`--- Halaman ${pageNum} ---\n${embeddedText}`);
+          setProgress(Math.round((pageNum / totalPages) * 100));
+        } else {
+          // Scanned PDF page: render to canvas and run Tesseract OCR
+          const viewport = page.getViewport({ scale: 2 });
+          const canvas = document.createElement("canvas");
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+          const ctx = canvas.getContext("2d");
+          if (ctx) {
+            await page.render({ canvasContext: ctx, viewport, canvas }).promise;
+            const { data } = await Tesseract.recognize(canvas, targetLang);
+            pageTexts.push(`--- Halaman ${pageNum} ---\n${data.text.trim()}`);
+          }
+          setProgress(Math.round((pageNum / totalPages) * 100));
+        }
+      }
+
+      setResultText(pageTexts.join("\n\n"));
+    } catch {
+      setError("Gagal membaca file PDF. Pastikan file tidak rusak atau terkunci.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const runOcr = async (imageSrc: string, targetLang: string) => {
     setLoading(true);
     setError("");
     setProgress(0);
+    setStatusText("Membaca teks dari gambar...");
 
     try {
       const { data } = await Tesseract.recognize(imageSrc, targetLang, {
@@ -91,10 +152,10 @@ export default function OcrPage() {
         <div className="rounded-2xl border border-[#2e3a4b] bg-[#1f2835]/90 p-6 shadow-sm">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <label className="flex flex-1 cursor-pointer items-center justify-center rounded-xl border border-dashed border-[#54657d] bg-[#171e28] px-4 py-4 text-sm font-medium text-[#d6cca8] transition hover:border-[#d6cca8] hover:bg-[#1f2835]">
-              <span>📷 Pilih Foto / Ambil Gambar</span>
+              <span>📷 Pilih Foto atau File PDF</span>
               <input
                 type="file"
-                accept="image/*"
+                accept="image/*,application/pdf,.pdf"
                 onChange={handleFileChange}
                 className="hidden"
               />
@@ -118,6 +179,12 @@ export default function OcrPage() {
             </select>
           </div>
 
+          {fileName && !imagePreview && (
+            <div className="mt-5 rounded-xl border border-[#2e3a4b] bg-[#171e28] px-4 py-3 text-center text-xs text-[#d6cca8]">
+              📄 File dipilih: <strong>{fileName}</strong>
+            </div>
+          )}
+
           {imagePreview && (
             <div className="mt-6 flex justify-center">
               <img
@@ -131,7 +198,7 @@ export default function OcrPage() {
           {loading && (
             <div className="mt-6">
               <div className="mb-1.5 flex justify-between text-xs text-[#b5ad99]">
-                <span>Membaca teks dari gambar...</span>
+                <span>{statusText}</span>
                 <span>{progress}%</span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-[#171e28]">
