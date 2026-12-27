@@ -230,8 +230,8 @@ export default function OcrPage() {
               }}
               className="rounded-xl border border-[#3a4759] bg-[#171e28] px-4 py-3.5 text-sm text-[#f4f1ea] outline-none focus:border-[#d6cca8]"
             >
-              <option value="ind+eng">Bahasa: Indonesia + Inggris</option>
-              <option value="ind">Indonesia</option>
+              <option value="ind">Bahasa: Indonesia</option>
+              <option value="ind+eng">Indonesia + Inggris</option>
               <option value="eng">English</option>
               <option value="ara">Arab</option>
             </select>
