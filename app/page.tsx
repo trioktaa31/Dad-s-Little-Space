@@ -52,7 +52,7 @@ export default function PortalPage() {
           </p>
         </div>
 
-        <div className="grid w-full max-w-3xl gap-6 sm:grid-cols-2">
+        <div className="grid w-full max-w-5xl gap-6 sm:grid-cols-3">
           {/* Card 1: Al-Qur'an */}
           <Link
             href="/quran"
@@ -95,6 +95,29 @@ export default function PortalPage() {
             </div>
             <div className="mt-8 inline-flex items-center gap-2 text-sm font-semibold text-[#d6cca8]">
               Buka Transcriber{" "}
+              <span className="transition group-hover:translate-x-1">→</span>
+            </div>
+          </Link>
+
+          {/* Card 3: Foto Buku ke Teks (OCR) */}
+          <Link
+            href="/ocr"
+            className="group flex flex-col justify-between rounded-3xl border border-[#2e3a4b] bg-[#1f2835]/90 p-8 shadow-sm transition hover:-translate-y-1 hover:border-[#54657d] hover:shadow-md"
+          >
+            <div>
+              <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#283342] text-2xl text-[#f4f1ea] transition group-hover:bg-[#d6cca8] group-hover:text-[#141a23]">
+                📷
+              </span>
+              <h2 className="mt-6 text-2xl font-bold text-[#f4f1ea]">
+                Foto Buku ke Teks
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-[#b5ad99]">
+                Foto atau unggah halaman buku untuk mengubah tulisan di dalamnya
+                menjadi teks ketikan yang siap disalin.
+              </p>
+            </div>
+            <div className="mt-8 inline-flex items-center gap-2 text-sm font-semibold text-[#d6cca8]">
+              Buka OCR{" "}
               <span className="transition group-hover:translate-x-1">→</span>
             </div>
           </Link>
