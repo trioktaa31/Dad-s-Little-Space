@@ -7,13 +7,64 @@ import Tesseract from "tesseract.js";
 export default function OcrPage() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
-  const [lang, setLang] = useState("ind+eng");
+  const [lang, setLang] = useState("ind");
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [statusText, setStatusText] = useState("Membaca teks dari gambar...");
   const [resultText, setResultText] = useState("");
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [copiedClean, setCopiedClean] = useState(false);
+
+  const cleanAndJoinOcrText = (raw: string): string => {
+    if (!raw.trim()) return "";
+    const lines = raw.split(/\r?\n/);
+    const paragraphs: string[] = [];
+    let current = "";
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed) {
+        if (current) {
+          paragraphs.push(current);
+          current = "";
+        }
+        continue;
+      }
+
+      if (trimmed.startsWith("--- Halaman")) {
+        if (current) {
+          paragraphs.push(current);
+          current = "";
+        }
+        paragraphs.push(trimmed);
+        continue;
+      }
+
+      if (!current) {
+        current = trimmed;
+      } else if (/[.!?:]$/.test(current)) {
+        paragraphs.push(current);
+        current = trimmed;
+      } else {
+        // Join broken mid-sentence line break
+        current = `${current} ${trimmed}`;
+      }
+    }
+    if (current) paragraphs.push(current);
+
+    return paragraphs
+      .map((p) =>
+        p
+          .replace(/\s+([.,!?;:])/g, "$1")
+          .replace(/\s{2,}/g, " ")
+          .replace(/\|/g, "I")
+          .trim()
+      )
+      .join("\n\n");
+  };
+
+  const cleanedSuggestion = cleanAndJoinOcrText(resultText);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -117,6 +168,13 @@ export default function OcrPage() {
     await navigator.clipboard.writeText(resultText);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleCopyClean = async () => {
+    if (!cleanedSuggestion) return;
+    await navigator.clipboard.writeText(cleanedSuggestion);
+    setCopiedClean(true);
+    setTimeout(() => setCopiedClean(false), 2000);
   };
 
   return (
@@ -235,9 +293,30 @@ export default function OcrPage() {
             <textarea
               value={resultText}
               onChange={(e) => setResultText(e.target.value)}
-              rows={10}
+              rows={8}
               className="w-full rounded-2xl border border-[#2e3a4b] bg-[#1f2835]/85 p-5 text-sm leading-relaxed text-[#f4f1ea] outline-none focus:border-[#d6cca8]"
             />
+
+            {cleanedSuggestion && (
+              <div className="mt-6 rounded-2xl border border-[#3a4759] bg-[#171e28]/90 p-5 shadow-sm">
+                <div className="mb-3 flex items-center justify-between">
+                  <h3 className="text-xs font-bold text-[#e5c17b] sm:text-sm">
+                    💡 Saran Teks Rapi (Kalimat Disambung)
+                  </h3>
+                  <button
+                    onClick={handleCopyClean}
+                    className="rounded-lg border border-[#3a4759] bg-[#1f2835] px-3 py-1.5 text-xs font-semibold text-[#d6cca8] transition hover:bg-[#283342]"
+                  >
+                    {copiedClean ? "✓ Tersalin" : "Salin Teks Rapi"}
+                  </button>
+                </div>
+                <div className="space-y-3 text-justify text-sm leading-relaxed text-[#d6cca8]">
+                  {cleanedSuggestion.split(/\n\n+/).map((para, idx) => (
+                    <p key={idx}>{para}</p>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </main>
