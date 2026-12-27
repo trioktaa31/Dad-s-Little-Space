@@ -34,22 +34,30 @@ export default function TranscribePage() {
   const getCleanTranscriptParagraphs = (segs: Segment[]): string[] => {
     if (segs.length === 0) return [];
     const fillerRegex =
-      /\b(eh+|em+|emm+|oh+|oke|ok|ya+|kan|nah|gitu|sih|dong|deh|nih|tuh|um+|uh+|apa namanya|you know)\b/gi;
+      /\b(hm+|eh+|em+|emm+|oh+|oke|ok|iya|ya+|kan|nah|gitu|sih|dong|deh|nih|tuh|um+|uh+|ah+|apa namanya|you know)\b/gi;
 
     const cleanedSegments = segs
       .map((s) =>
         s.text
           .replace(fillerRegex, "")
+          // Remove consecutive repeated words (e.g. "saya saya" -> "saya")
+          .replace(/\b([a-zA-Z\u00C0-\u024F]+)(\s+\1\b)+/gi, "$1")
           .replace(/\s{2,}/g, " ")
-          .replace(/^\s*[,.\-]+\s*/, "")
+          .replace(/\s+([.,!?;:])/g, "$1")
+          .replace(/^[,\s.\-]+|[,\s\-]+$/g, "")
           .trim()
       )
       .filter((t) => t.length > 0);
 
-    // Group every 5 segments into a readable paragraph
+    // Group every 5 segments into a readable paragraph and deduplicate across segment boundaries
     const paragraphs: string[] = [];
     for (let i = 0; i < cleanedSegments.length; i += 5) {
-      const chunk = cleanedSegments.slice(i, i + 5).join(" ").trim();
+      const chunk = cleanedSegments
+        .slice(i, i + 5)
+        .join(" ")
+        .replace(/\b([a-zA-Z\u00C0-\u024F]+)(\s+\1\b)+/gi, "$1")
+        .replace(/\s{2,}/g, " ")
+        .trim();
       if (chunk) {
         const capitalized = chunk.charAt(0).toUpperCase() + chunk.slice(1);
         paragraphs.push(
